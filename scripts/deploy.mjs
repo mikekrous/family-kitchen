@@ -2,7 +2,11 @@
 // never changes. Usage: node scripts/deploy.mjs dev|prod
 //        Roll back:     node scripts/deploy.mjs prod --rollback <version number>
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+
+// VS Code may start us in "c:\" rather than "C:\". clasp compares paths letter by letter
+// and would refuse to push, so switch to the exact spelling Windows uses.
+process.chdir(realpathSync.native(process.cwd()));
 
 const [env, flag, version] = process.argv.slice(2);
 const fail = (message) => {
