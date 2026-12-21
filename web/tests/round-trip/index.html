@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connection test</title>
+<!-- Throwaway page for roadmap step 0.1. Delete once the result is in docs/decisions.md. -->
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; min-height: 48px; padding: 0 1.25rem; }
+  pre { font-size: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid; padding: .75rem; }
+</style>
+</head>
+<body>
+<h1>Connection test</h1>
+<p>This checks how quickly this device can reach the test server. It takes about 30 seconds. Keep this page open.</p>
+<p id="status" role="status">Starting…</p>
+<button id="again" type="button" disabled>Run again</button>
+<h2>Results</h2>
+<pre id="results"></pre>
+<script type="module">
+const SERVER = "https://script.google.com/macros/s/AKfycbzjve0cTgJqkb9V9YXxyvzkA8fSxzzgBClhDidKN9za4foSXt49vR9XmkQu_UCFiyvzGw/exec";
+const $ = (id) => document.getElementById(id);
+const secs = (ms) => (ms / 1000).toFixed(2) + " s";
+
+async function call(options) {
+  const start = performance.now();
+  const reply = await fetch(SERVER, { cache: "no-store", signal: AbortSignal.timeout(30000), ...options });
+  const body = await reply.json();
+  return { ms: performance.now() - start, body };
+}
+
+// One at a time, so calls do not slow each other down.
+async function series(label, count, options, looksRight) {
+  const times = [];
+  const failures = [];
+  let body;
+  for (let i = 1; i <= count; i++) {
+    $("status").textContent = `${label}: ${i} of ${count}`;
+    try {
+      const result = await call(options);
+      if (!looksRight(result.body)) throw new Error("unexpected reply");
+      body = result.body;
+      times.push(result.ms);
+    } catch (error) {
+      failures.push(`${error.name}: ${error.message}`);
+    }
+  }
+  const sorted = [...times].sort((a, b) => a - b);
+  const at = (share) => sorted[Math.max(0, Math.ceil(sorted.length * share) - 1)];
+  const lines = [`${label}: ${times.length} of ${count} worked`];
+  if (body) lines.push(`Reply: ${JSON.stringify(body)}`);
+  if (sorted.length) {
+    lines.push(`First ${secs(times[0])}, middle ${secs(at(0.5))}, 9 in 10 within ${secs(at(0.9))}, slowest ${secs(at(1))}`);
+    lines.push(`All: ${times.map((t) => (t / 1000).toFixed(2)).join(" ")}`);
+  }
+  if (failures.length) lines.push(`Problems: ${[...new Set(failures)].join("; ")}`);
+  return lines.join("\n");
+}
+
+async function run() {
+  $("again").disabled = true;
+  $("results").textContent = "";
+  const show = (text) => { $("results").textContent += text + "\n\n"; };
+  show(await series("Reading", 20, {}, (b) => b.ok === true));
+  // The real app sends requests this way. The server answers "not built yet", which is the right reply for now.
+  show(await series("Sending", 5, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ v: 1, action: "test" }),
+  }, (b) => b.error?.code === "NOT_IMPLEMENTED"));
+  $("status").textContent = "Finished. Please send a screenshot of the results.";
+  $("again").disabled = false;
+}
+$("again").addEventListener("click", run);
+run();
+</script>
+</body>
+</html>
