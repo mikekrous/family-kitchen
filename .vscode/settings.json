@@ -1,0 +1,5 @@
+{
+  "files.exclude": { "dist": true },
+  "search.exclude": { "dist": true, "package-lock.json": true },
+  "editor.formatOnSave": false
+}

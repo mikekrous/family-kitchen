@@ -1,0 +1,30 @@
+{
+  "name": "family-kitchen",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "git config core.hooksPath .githooks && node scripts/check-private.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:safety": "vitest run tests/safety",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build-server.mjs",
+    "check:private": "node scripts/check-private.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run check:private",
+    "deploy:dev": "npm run check && node scripts/deploy.mjs dev",
+    "deploy:prod": "npm run check && node scripts/deploy.mjs prod",
+    "rollback:prod": "node scripts/deploy.mjs prod --rollback"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@types/google-apps-script": "^2.0.19",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

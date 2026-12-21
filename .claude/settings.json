@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(npm run test:safety *)",
+      "Bash(npm run typecheck *)",
+      "Bash(npm run build *)",
+      "Bash(npm run check *)",
+      "Bash(npm run check:private *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Edit(/server/src/safety/**)",
+      "Edit(/tests/safety/**)",
+      "Bash(npm run deploy:prod *)",
+      "Bash(npm run rollback:prod *)",
+      "Bash(node scripts/deploy.mjs *)",
+      "Bash(npx clasp *)",
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Read(/private/secrets/**)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(.clasprc.json)",
+      "Read(~/.clasprc.json)",
+      "Edit(/dist/**)",
+      "Bash(git push --force *)",
+      "Bash(git commit --no-verify *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/safety-tests.mjs"],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+
+# Real family details. Never commit this folder.
+private/*
+!private/README.md
+
+# Machine-specific and secret files
+.env
+.env.*
+.clasp.json
+.clasp.*.json
+.clasprc.json
+deploy.local.json
+CLAUDE.local.md
+.claude/settings.local.json
