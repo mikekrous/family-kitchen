@@ -40,6 +40,8 @@ The server address is open to the internet because Apps Script gives no other wa
 
 Check session → role → arguments → take the lock → re-read the rows → write → log → release. Gemini is never called while holding the lock, or one person's receipt would freeze everyone else.
 
+`applyWrite` in `server/src/sheet/write.ts` is the only way to change the Sheet. The change and its log entries go to Google in one Sheets API batch, which happens completely or not at all. So a retry can always trust the log.
+
 Relative changes ("we ate 2") are sent as changes, not final numbers, so two people's updates both count.
 
 ## AI

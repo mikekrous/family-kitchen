@@ -79,3 +79,21 @@ Five made-up kitchen messages, sent from Apps Script to `gemini-3.5-flash-lite` 
 **Choice: the Interactions API, always with `store: false`.** Google recommends this API for new projects. By default it keeps each request for 55 days, even on the paid tier, so `buildGeminiRequest` always turns that off. The cost is that Google cannot remember a conversation for us, so we send the last 8 turns ourselves, as already planned.
 
 **Prepaid balance:** Google's documentation describes no way to read it by code and says to manage it in AI Studio. The digest keeps showing estimated spend.
+
+## 2026-12-22: Step 1.1, how the app saves
+
+**Choice: save through the Sheets API, read through `SpreadsheetApp`.**
+
+- **Saving:** Google applies a Sheets API batch completely or not at all. The change and its `Activity_Log` entry go in one batch, so a retry can never count twice because the log entry was lost. `SpreadsheetApp` gives no such promise.
+- **Reading:** the Sheets API allows 60 reads a minute for the whole family, because everything runs as one account. Our first live test hit that limit. `SpreadsheetApp` has no such limit. Saves still share a limit of 60 a minute.
+- **Rejected:** remembering tab IDs between requests. After a restored backup, saves could have gone to the old tab.
+
+**Live test on the test Sheet**, with each save going through the web address, the lock, the Sheet and the log:
+
+| Test | Result |
+| --- | --- |
+| 10 different saves at once | All 10 counted, no retries, 10.9 s for all of them |
+| The same save sent 5 times at once | Counted once |
+| 10 single saves, one after another | 1.6 to 3.0 s, 9 in 10 within 2.6 s |
+
+**Limits:** the goal is saved within 3 seconds, 9 times in 10. This meets it with little to spare, and step 1.2 adds a session check to every request. Measure again there. Saves wait their turn at about one a second, so the shopping list (1.4) should send waiting ticks together in one request. The calls came from Google's servers, so a phone may be slower.

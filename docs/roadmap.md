@@ -20,7 +20,7 @@ Small throwaway experiments. Any of these could change the design, so they come 
 
 ## Phase 1: useful in the first week
 
-- [ ] **1.1 Sheet layer.** Read and write by header and ID, lock, log, `Request_ID`. *Done when* a repeated request changes nothing, and two writes at once both survive.
+- [x] **1.1 Sheet layer.** Read and write by header and ID, lock, log, `Request_ID`. *Done when* a repeated request changes nothing, and two writes at once both survive.
 - [ ] **1.2 Sessions and roles.** *Done when* tests show that expired, revoked and wrong-role requests are refused, repeated failed sign-ins are limited, and the Phase 0 sign-in test (page and server code) is gone.
 - [ ] **1.3 App shell.** Install, sign-in, Home, and the loading, empty, no-signal and error states. *Done when* it installs on both phones.
 - [ ] **1.4 Shopping list.** *Done when* two phones stay in step, and ticks made in airplane mode arrive later without duplicates.

@@ -22,6 +22,10 @@ The digest shows **estimated** spend, worked out from logged token counts and th
 
 A daily limit on AI calls in Settings stops a bug from burning the credit.
 
+## Editing the Sheet by hand
+
+Small edits are fine. Sorting, inserting or deleting rows while someone is using the app can put a save on the wrong row, because the app's lock does not apply to people typing in the Sheet. Do that when nobody is using the app. Rows without an ID are ignored.
+
 ## Backups
 
 - Weekly copy of the Sheet to a dated file in Drive; keep the last 8.
@@ -30,7 +34,7 @@ A daily limit on AI calls in Settings stops a bug from burning the credit.
 
 ## Google limits for a personal account
 
-Checked December 2026: 6 minutes per run, 30 runs at once, 90 minutes a day of scheduled runs, 100 email recipients a day, and 20,000 outside calls a day. One family fits easily. Check again before adding anything that runs often.
+Checked December 2026: 6 minutes per run, 30 runs at once, 90 minutes a day of scheduled runs, 100 email recipients a day, and 20,000 outside calls a day. The Sheets API, which every save uses, allows 60 saves and 60 reads a minute for the whole family together; reading through `SpreadsheetApp` does not count. One family fits easily. Check again before adding anything that runs often.
 
 ## Once a month
 
