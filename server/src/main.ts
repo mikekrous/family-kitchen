@@ -1,3 +1,4 @@
+export { testGeminiText } from "./ai/geminiTest";
 import { handleSignInTest } from "./auth/signInTest";
 import { planSheetSetup, SCHEMA_VERSION } from "./sheet/schema";
 

@@ -49,3 +49,33 @@ A page on GitHub Pages can call the Apps Script test copy and read the reply. Al
 **Choice:** keep Apps Script and GitHub Pages. The goal is saved within 3 seconds, 9 times in 10.
 
 **Limits of this test:** the script did no Sheet work, took no lock and had one caller. Measure again with real writes in step 1.1. At about 0.8 seconds a call, the app must still show each change at once and save in the background.
+
+## 2026-12-22: Step 0.2 result, Google sign-in works from an Android icon
+
+One Android phone, with the test page installed from Chrome. Sign-in worked from the installed icon, and the test server accepted Google's token. The app still showed as signed in after being closed and after the phone was restarted.
+
+**Choice:** use Google's button with the browser's built-in sign-in (`use_fedcm_for_button: true`). The pop-up method was not needed, so it is untested on a phone.
+
+**Limits of this test:** it covered minutes, not weeks, and the phone only remembered a note that it had signed in. Real 60-day sessions come in step 1.2.
+
+## 2026-12-22: Build on before the iPhone test
+
+No iPhone is available yet, so step 0.3 is postponed and work continues. Google's documentation says iPhones need the redirect method, which GitHub Pages cannot receive, so the pairing code may well be needed.
+
+**What this means for step 1.2:** keep creating a session separate from checking Google's token, so a pairing code can be added without a rewrite.
+
+## 2026-12-22: Step 0.4 first half, Gemini text calls work
+
+Five made-up kitchen messages, sent from Apps Script to `gemini-3.5-flash-lite` with structured output. All five were sorted correctly. The receipt photo is still to be tested.
+
+| Measure | Result |
+| --- | --- |
+| Time per call | 0.63 to 0.74 s, middle 0.70 s |
+| Tokens, all five | 99 in, 151 out, 0 thinking |
+| Cost, all five | About $0.0004, at $0.30 per million tokens in and $2.50 out |
+
+**Limits of this test:** real chat sends far more text each time (tools, household data, earlier turns), so it will cost more and may be slower. Five easy messages do not measure accuracy; step 2.2 does.
+
+**Choice: the Interactions API, always with `store: false`.** Google recommends this API for new projects. By default it keeps each request for 55 days, even on the paid tier, so `buildGeminiRequest` always turns that off. The cost is that Google cannot remember a conversation for us, so we send the last 8 turns ourselves, as already planned.
+
+**Prepaid balance:** Google's documentation describes no way to read it by code and says to manage it in AI Studio. The digest keeps showing estimated spend.

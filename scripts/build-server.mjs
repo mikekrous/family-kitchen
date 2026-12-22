@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { build } from "esbuild";
 
-const ENTRY_POINTS = ["doGet", "doPost", "setupSheet"];
+const ENTRY_POINTS = ["doGet", "doPost", "setupSheet", "testGeminiText"];
 
 let revision = "uncommitted";
 try {

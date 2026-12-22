@@ -14,8 +14,8 @@ Work top to bottom. Tick a step only when its "done when" is true. `/next-step` 
 Small throwaway experiments. Any of these could change the design, so they come first. Write each result in `docs/decisions.md`.
 
 - [x] **0.1 Round trip.** Deploy the test copy and call it from a page on GitHub Pages. *Done when* the page shows the health reply, and the time for 20 calls is recorded.
-- [ ] **0.2 Android sign-in.** One page with the Google button, added to an Android home screen. *Done when* sign-in works from the installed icon and still works after closing the app and restarting the phone.
-- [ ] **0.3 iPhone sign-in.** Same page, added to an iPhone home screen. Can be done remotely by phone call. *Done when* sign-in works from the installed icon and still works after closing the app and restarting the phone, or the pairing-code fallback is chosen.
+- [x] **0.2 Android sign-in.** One page with the Google button, added to an Android home screen. *Done when* sign-in works from the installed icon and still works after closing the app and restarting the phone.
+- [ ] **0.3 iPhone sign-in.** Same page, added to an iPhone home screen. Can be done remotely by phone call. *Done when* sign-in works from the installed icon and still works after closing the app and restarting the phone, or the pairing-code fallback is chosen. *Postponed by the maintainer on 2026-12-22 until an iPhone is available. Later steps may go ahead, but 1.3 cannot be ticked before this.*
 - [ ] **0.4 Gemini.** One structured call and one real receipt photo from Apps Script. *Done when* time and cost are recorded, and we know whether the prepaid balance can be read by code.
 
 ## Phase 1: useful in the first week
