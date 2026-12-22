@@ -1,3 +1,4 @@
+import { handleSignInTest } from "./auth/signInTest";
 import { planSheetSetup, SCHEMA_VERSION } from "./sheet/schema";
 
 /** Replaced at build time by scripts/build-server.mjs. */
@@ -14,9 +15,28 @@ export function doGet(): GoogleAppsScript.Content.TextOutput {
   return json({ ok: true, build: __BUILD__, schemaVersion: SCHEMA_VERSION });
 }
 
-/** Single entry point for the app. Sign-in and tools are added in Phases 0 and 1. */
-export function doPost(): GoogleAppsScript.Content.TextOutput {
-  return json({ ok: false, error: { code: "NOT_IMPLEMENTED", retryable: false } });
+/** Asks Google about an ID token. The token goes in the body, so it stays out of addresses. */
+function fetchGoogleClaims(idToken: string): unknown {
+  const reply = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo", {
+    method: "post",
+    payload: { id_token: idToken },
+    muteHttpExceptions: true,
+  });
+  const status = reply.getResponseCode();
+  if (status === 400) return null;
+  if (status !== 200) throw new Error(`Google answered ${status}`);
+  return JSON.parse(reply.getContentText());
+}
+
+/** Single entry point for the app. Only the throwaway sign-in test for now; tools come in Phase 1. */
+export function doPost(e?: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.TextOutput {
+  return json(
+    handleSignInTest(e?.postData?.contents ?? "", {
+      clientId: PropertiesService.getScriptProperties().getProperty("OAUTH_CLIENT_ID"),
+      now: Date.now(),
+      fetchClaims: fetchGoogleClaims,
+    }),
+  );
 }
 
 /** Run once from the script editor, and again after a schema change. Only ever adds. */

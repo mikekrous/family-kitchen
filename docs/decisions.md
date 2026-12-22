@@ -35,3 +35,17 @@ Apps Script, Google Sheet, Gemini and GitHub Pages stay. Developing in VS Code w
 - **Google's `tokeninfo` check at sign-in.** Google recommends it only for debugging and prefers verifying signatures in code. With seven people signing in about every 60 days it is a reasonable start. Revisit if sign-in becomes unreliable.
 - **Watch terms look inside longer words.** This causes some false alarms, and we prefer those to a miss.
 - **TypeScript, tested on the computer.** Apps Script needs a build step, and in return the safety code is fully testable.
+
+## 2026-12-21: Step 0.1 result, Apps Script is fast enough to continue
+
+A page on GitHub Pages can call the Apps Script test copy and read the reply. All 75 calls worked. "Reading" is 20 health checks, one at a time. "Sending" is 5 `text/plain` posts, the way the app will send requests.
+
+| From | Reading: middle | 9 in 10 within | Slowest | Sending: middle | Slowest |
+| --- | --- | --- | --- | --- | --- |
+| Computer (page served locally) | 0.66 s | 0.88 s | 1.10 s | 0.63 s | 0.91 s |
+| Phone, Wi-Fi | 0.80 s | 1.18 s | 1.37 s | 0.80 s | 1.08 s |
+| Phone, mobile data | 0.81 s | 1.11 s | 1.35 s | 0.80 s | 0.83 s |
+
+**Choice:** keep Apps Script and GitHub Pages. The goal is saved within 3 seconds, 9 times in 10.
+
+**Limits of this test:** the script did no Sheet work, took no lock and had one caller. Measure again with real writes in step 1.1. At about 0.8 seconds a call, the app must still show each change at once and save in the background.

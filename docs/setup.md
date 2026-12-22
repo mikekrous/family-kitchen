@@ -37,8 +37,8 @@ Create "Family Kitchen DB" and "Family Kitchen DB TEST". Leave both empty; `setu
 ## 5. Google sign-in
 
 1. In Google Cloud, create a project and set up the consent screen for External users with only the basic name and email permissions.
-2. While it is in Testing, add each person's Google address as a test user.
-3. Create an OAuth client ID of type Web. Add `https://YOUR-NAME.github.io` and `http://localhost:5173` as allowed origins.
+2. Leave it in Testing. Google does not require test users when an app only asks for name, email and profile. If someone is blocked anyway, add their address under Audience.
+3. Create an OAuth client ID of type Web. Add `https://YOUR-NAME.github.io`, `http://localhost` and `http://localhost:5173` as allowed origins. Leave redirect URIs empty.
 4. Add it to both Apps Script projects as `OAUTH_CLIENT_ID`. A client ID is not a secret.
 
 ## 6. Gemini

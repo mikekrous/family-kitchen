@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign-in test</title>
+<!-- Throwaway page for roadmap steps 0.2 and 0.3. Delete once both results are in docs/decisions.md. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f6b4f">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  button { font: inherit; min-height: 48px; padding: 0 1.25rem; margin: .25rem .5rem .25rem 0; }
+  #status { font-size: 1.35rem; font-weight: 600; }
+  #google { min-height: 48px; margin: 1rem 0; color-scheme: light; }
+</style>
+</head>
+<body>
+<h1>Sign-in test</h1>
+<p id="opened"></p>
+<p id="status" role="status">Starting…</p>
+<div id="google"></div>
+<p><button id="forget" type="button" hidden>Sign out of this test</button>
+<button id="switch" type="button">Try the other sign-in method</button></p>
+<h2>Details for the screenshot</h2>
+<ul id="details"></ul>
+<script type="module" src="app.js"></script>
+</body>
+</html>
