@@ -1,5 +1,5 @@
 // The one way to change the Sheet. No Google calls here: googleBook.ts supplies those.
-import { TOOLS, type Role, type ToolName, type ToolSpec } from "../tools";
+import { mayUse, type Role, type ToolName } from "../tools";
 import { SCHEMA, type TabName } from "./schema";
 import { type Cell, idColumn, parseTable, type Row, type Table } from "./table";
 
@@ -17,6 +17,8 @@ export type Op =
   | { kind: "DELETE"; tab: TabName; row: number };
 
 export interface Book {
+  /** A look without the lock, for deciding who is asking. Never base a change on it. */
+  read(tabs: readonly DataTab[]): Partial<Record<TabName, unknown[][]>>;
   load(tabs: readonly DataTab[]): {
     grids: Partial<Record<TabName, unknown[][]>>;
     logHeader: unknown[];
@@ -37,6 +39,25 @@ export interface WriteRequest {
   tabs: readonly DataTab[];
   /** Decides the change from rows read under the lock. Must not call Gemini or anything slow. */
   change: (tables: Partial<Record<DataTab, Table>>) => Change[];
+}
+
+/** Signing in, staying signed in and signing out. These happen before or outside any tool. */
+export interface SessionWriteRequest {
+  requestId: string;
+  /** The person signing in, or the owner of the session. */
+  personId: string;
+  action: "signIn" | "renewSession" | "signOut";
+  tabs: readonly DataTab[];
+  change: WriteRequest["change"];
+}
+
+/** What both routes share once each has decided who may do what. */
+interface Save extends Pick<WriteRequest, "requestId" | "tabs" | "change"> {
+  personId: string;
+  tool: string;
+  allows: (change: Change, table: Table) => boolean;
+  /** Log only the cells an update changes, not the whole row. */
+  briefLog?: boolean;
 }
 
 export interface WriteDeps {
@@ -79,10 +100,33 @@ const fail = (code: string, message: string, retryable = false): WriteResult => 
 const forLog = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([name]) => !UNLOGGED.has(name)));
 
 export function applyWrite(request: WriteRequest, deps: WriteDeps): WriteResult {
-  const tool: ToolSpec = TOOLS[request.tool];
-  if (!tool.roles.includes(request.person.role) || (request.via !== "TAP" && tool.callableBy !== "AI_AND_UI")) {
-    return fail("NOT_ALLOWED", "You can't do that.");
+  const { requestId, tabs, change, tool, person } = request;
+  if (!mayUse(tool, person.role, request.via)) return fail("NOT_ALLOWED", "You can't do that.");
+  return save({
+    requestId, tabs, change, tool, personId: person.id,
+    allows: ({ tab }) => !ADMIN_TABS.has(tab) || person.role === "ADMIN",
+  }, deps);
+}
+
+/** The only way past the Admin rule, so it is narrow: a person's own sessions, and their Google ID once. */
+export function applySessionWrite(request: SessionWriteRequest, deps: WriteDeps): WriteResult {
+  const { requestId, tabs, change, action, personId } = request;
+  return save({ requestId, tabs, change, tool: action, personId, briefLog: true, allows: (c, table) => allowsOwnSession(c, table, personId) }, deps);
+}
+
+function allowsOwnSession(change: Change, table: Table, personId: string): boolean {
+  if (change.kind === "REMOVE") return false;
+  const only = (...names: string[]) => Object.keys(change.values).every((name) => names.includes(name));
+  if (change.tab === "Sessions") {
+    if (change.kind === "ADD") return change.values.Person_ID === personId;
+    return table.find(change.id)?.Person_ID === personId && only("Expires_At", "Revoked")
+      && (change.values.Revoked ?? true) === true;
   }
+  return change.tab === "People" && change.kind === "UPDATE" && change.id === personId
+    && only("Google_Sub") && table.find(personId)?.Google_Sub === "";
+}
+
+function save(request: Save, deps: WriteDeps): WriteResult {
   if (!REQUEST_ID.test(request.requestId)) return fail("BAD_REQUEST", "Something went wrong. Please try again.");
   try {
     return deps.withLock(() => saveOnce(request, deps)) ?? fail("BUSY", "Not saved, tap to retry.", true);
@@ -93,7 +137,7 @@ export function applyWrite(request: WriteRequest, deps: WriteDeps): WriteResult 
   }
 }
 
-function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
+function saveOnce(request: Save, deps: WriteDeps): WriteResult {
   const { grids, logHeader, requestIds } = deps.book.load(request.tabs);
   // Entries of one request are always next to each other, because they are saved together.
   const first = requestIds.indexOf(request.requestId);
@@ -117,7 +161,7 @@ function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
   const record = (tab: string, id: string, before: Row | null, after: Row | null) => {
     const kept = after && forLog(after);
     entries.push({
-      ID: deps.newId(), Timestamp: time, Person: request.person.id, Tool: request.tool,
+      ID: deps.newId(), Timestamp: time, Person: request.personId, Tool: request.tool,
       Request_ID: request.requestId, Tab: tab, Row_ID: id,
       Before: before ? JSON.stringify(forLog(before)) : "",
       After: kept ? JSON.stringify(kept) : "",
@@ -129,7 +173,7 @@ function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
   for (const change of request.change(tables)) {
     const table = tables[change.tab];
     if (!table) throw new Error(`${change.tab} was not loaded.`);
-    if (ADMIN_TABS.has(change.tab) && request.person.role !== "ADMIN") throw new Refused("NOT_ALLOWED", "You can't do that.");
+    if (!request.allows(change, table)) throw new Refused("NOT_ALLOWED", "You can't do that.");
     if (change.kind !== "REMOVE") checkValues(change);
 
     if (change.kind === "ADD") {
@@ -138,7 +182,7 @@ function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
       if (!id || table.find(id)) throw new Error(`${change.tab} cannot add the ID "${id}".`);
       claim(touched, change.tab, id);
       const blank = Object.fromEntries(SCHEMA[change.tab].map((name) => [name, "" as Cell]));
-      const after = { ...blank, ...change.values, [key]: id, ...stamps(change.tab, request.person.id, time) };
+      const after = { ...blank, ...change.values, [key]: id, ...stamps(change.tab, request.personId, time) };
       appends.push({ kind: "APPEND", tab: change.tab, rows: [inOrder(table.header, after)] });
       record(change.tab, id, null, after);
       continue;
@@ -153,12 +197,15 @@ function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
       continue;
     }
     // Only the cells that change are written, so notes and columns the family added stay as they are.
-    const values = { ...change.values, ...stamps(change.tab, request.person.id, time) };
+    const values = { ...change.values, ...stamps(change.tab, request.personId, time) };
     for (const [name, value] of Object.entries(values)) {
       if (row.values[name] === value) continue;
       sets.push({ kind: "SET", tab: change.tab, row: row.rowNumber, column: table.header.indexOf(name), value });
     }
-    record(change.tab, change.id, row.values, { ...row.values, ...values });
+    const before: Row = request.briefLog
+      ? Object.fromEntries(Object.keys(values).map((name) => [name, row.values[name] ?? ""]))
+      : row.values;
+    record(change.tab, change.id, before, { ...before, ...values });
   }
 
   // Logged even when nothing changed. Otherwise a late retry could act on newer data.
@@ -170,10 +217,10 @@ function saveOnce(request: WriteRequest, deps: WriteDeps): WriteResult {
   return { ok: true, data: { repeated: false, rows: saved } };
 }
 
-function earlierResult(request: WriteRequest, grid: unknown[][]): WriteResult {
+function earlierResult(request: Save, grid: unknown[][]): WriteResult {
   const entries = parseTable("Activity_Log", grid).rows.map((row) => row.values);
   const same = entries.every((e) =>
-    e.Request_ID === request.requestId && e.Person === request.person.id && e.Tool === request.tool);
+    e.Request_ID === request.requestId && e.Person === request.personId && e.Tool === request.tool);
   if (entries.length === 0 || !same) return fail("BAD_REQUEST", "Something went wrong. Please try again.");
   const rows = entries.filter((e) => e.Tab).map((e) => ({
     tab: String(e.Tab),

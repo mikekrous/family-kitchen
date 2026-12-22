@@ -97,3 +97,12 @@ Five made-up kitchen messages, sent from Apps Script to `gemini-3.5-flash-lite` 
 | 10 single saves, one after another | 1.6 to 3.0 s, 9 in 10 within 2.6 s |
 
 **Limits:** the goal is saved within 3 seconds, 9 times in 10. This meets it with little to spare, and step 1.2 adds a session check to every request. Measure again there. Saves wait their turn at about one a second, so the shopping list (1.4) should send waiting ticks together in one request. The calls came from Google's servers, so a phone may be slower.
+
+## 2026-12-22: Step 1.2, how sessions work
+
+- **A second, narrow way to save.** Only an Admin may change `People` and `Sessions`, but someone signing in for the first time has no role yet. `applySessionWrite` lets a person change only their own sessions, and fill in their own `Google_Sub` once. Rejected: treating sign-in as an Admin, because one mistake there could change anyone's role.
+- **Each Google token makes one session.** A fingerprint of the token is saved as the `Request_ID`, so the log itself blocks a second use. If the reply to a sign-in is lost, the person taps the Google button again and the unused session expires.
+- **One sign-in limit for the whole family.** Apps Script does not reveal the caller's address, so a limit per person is not possible.
+- **No remembering sessions between requests.** It would be faster, but a lost phone would keep working for a while after being signed out.
+
+**Still to measure:** how much time the session check adds. The first real sign-in is in step 1.3, so measure it there against the goal of 3 seconds.

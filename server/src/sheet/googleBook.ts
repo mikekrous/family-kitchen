@@ -22,13 +22,19 @@ export function openBook(spreadsheetId: string): Book {
       value instanceof Date ? Utilities.formatDate(value, book().getSpreadsheetTimeZone(), "yyyy-MM-dd") : value));
   };
 
+  const readTabs = (tabs: readonly TabName[]) => {
+    const grids: Partial<Record<TabName, unknown[][]>> = {};
+    for (const name of tabs) grids[name] = read(tab(name).getDataRange());
+    return grids;
+  };
+
   return {
+    read: readTabs,
     load(tabs) {
       // Open again under the lock, so nothing read before it is reused.
       SpreadsheetApp.flush();
       opened = undefined;
-      const grids: Partial<Record<TabName, unknown[][]>> = {};
-      for (const name of tabs) grids[name] = read(tab(name).getDataRange());
+      const grids = readTabs(tabs);
       const log = tab("Activity_Log");
       const logHeader = read(log.getRange(1, 1, 1, Math.max(1, log.getLastColumn())))[0]!;
       const column = logHeader.indexOf("Request_ID");

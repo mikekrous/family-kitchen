@@ -28,3 +28,8 @@ export const TOOLS = {
 } as const satisfies Record<string, ToolSpec>;
 
 export type ToolName = keyof typeof TOOLS;
+
+export function mayUse(name: ToolName, role: Role, via: "AI" | "TAP"): boolean {
+  const tool: ToolSpec = TOOLS[name];
+  return tool.roles.includes(role) && (via === "TAP" || tool.callableBy === "AI_AND_UI");
+}

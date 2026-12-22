@@ -20,12 +20,27 @@ It reads the family's Sheet, Calendar, Drive and Gmail as the owner, for free, w
 1. The app gets a Google ID token once per device.
 2. The server checks it: `aud` is our client ID, `iss` is Google, `exp` is in the future, `email_verified` is true.
 3. It finds the person by `Google_Sub`. On first sign-in only, it matches `Email` and saves the `sub`, because an email can change and a `sub` cannot.
-4. It issues its own random session token, stores only a SHA-256 hash in `Sessions`, and returns the token once. Sessions last 60 days, are renewed by use, and can be revoked from the Admin screen.
+4. It issues its own random session token, stores only a SHA-256 hash in `Sessions`, and returns the token once. Sessions last 60 days. Opening the app renews them, at most once a week. They can be revoked from the Admin screen, or until that exists by typing TRUE under `Revoked` in the Sheet.
 5. Later requests carry the session token in the body. Google's own token lasts about an hour, so using it for every request would sign people out all day.
 
 **Known risk:** Google sign-in inside an app installed on an iPhone home screen has a history of problems, and GitHub Pages cannot receive Google's redirect-style reply. Step 0.3 tests it before the real sign-in is built. If it fails, use a pairing code: sign in on Safari, then type a single-use code, valid for 5 minutes, into the installed app.
 
-The server address is open to the internet because Apps Script gives no other way for the app to reach it. So: check the session before anything else, limit failed attempts, cap request size, and give one vague answer to every failure.
+The server address is open to the internet because Apps Script gives no other way for the app to reach it. So:
+
+- The session is checked before anything else, then the role. Both are read from the Sheet on every request, so revoking a phone or changing a role works at once.
+- Sign-in attempts are limited to 20 in 10 minutes for the whole family together, because Apps Script does not say who is calling. They are counted before Google is asked. Someone could use this to block new sign-ins for a while, but never people already signed in.
+- Each Google token works once.
+- Requests over 8,000 characters are refused. Receipt photos (2.6) will need their own limit.
+- Every refused sign-in gets the same answer.
+
+| Action | Needs a session | What it does |
+| --- | --- | --- |
+| `signIn` | No | Google token in, session token and person out |
+| `checkSession` | Yes | Sent when the app opens. Says who is signed in, and renews |
+| `signOut` | Yes | Ends this phone's session |
+| Any tool in `docs/tools.md` | Yes, and the role | Runs once its step is built |
+
+`SIGN_IN_NEEDED` is the only answer that should sign the phone out. Anything marked retryable means the server had trouble, not the person.
 
 ## Requests
 
@@ -40,7 +55,7 @@ The server address is open to the internet because Apps Script gives no other wa
 
 Check session → role → arguments → take the lock → re-read the rows → write → log → release. Gemini is never called while holding the lock, or one person's receipt would freeze everyone else.
 
-`applyWrite` in `server/src/sheet/write.ts` is the only way to change the Sheet. The change and its log entries go to Google in one Sheets API batch, which happens completely or not at all. So a retry can always trust the log.
+`applyWrite` in `server/src/sheet/write.ts` is the only way to change the Sheet, apart from `applySessionWrite` beside it. That one is for signing in and out, before a role is known, and can only touch a person's own sessions and fill in their blank `Google_Sub`. The change and its log entries go to Google in one Sheets API batch, which happens completely or not at all. So a retry can always trust the log.
 
 Relative changes ("we ate 2") are sent as changes, not final numbers, so two people's updates both count.
 

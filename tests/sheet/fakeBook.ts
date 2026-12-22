@@ -12,6 +12,9 @@ export class FakeBook implements Book {
   constructor(start: Partial<Record<TabName, unknown[][]>> = {}) {
     for (const [tab, columns] of Object.entries(SCHEMA)) this.grids[tab] = start[tab as TabName] ?? [[...columns]];
   }
+  read(tabs: readonly TabName[]) {
+    return Object.fromEntries(tabs.map((tab) => [tab, this.grids[tab]!.map((row) => [...row])]));
+  }
   load(tabs: readonly TabName[]) {
     if (!this.locked) throw new Error("read without the lock");
     const copy = (grid: unknown[][]) => grid.map((row) => [...row]);

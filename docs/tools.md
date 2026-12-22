@@ -26,4 +26,4 @@
 
 ## Undo
 
-Undo restores the logged "before" values if the row has not changed since. If it has, it says who changed it and asks. An undo is logged like any other change.
+Undo restores the logged "before" values if the row has not changed since. If it has, it says who changed it and asks. An undo is logged like any other change. Signing in, renewing and signing out are in the log too, but are never undone.

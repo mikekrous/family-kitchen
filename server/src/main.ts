@@ -1,5 +1,8 @@
 export { testGeminiText } from "./ai/geminiTest";
+import { type ApiDeps, handleRequest } from "./api";
+import { takeAttempt } from "./auth/signInLimit";
 import { handleSignInTest } from "./auth/signInTest";
+import { googleWriteDeps } from "./sheet/googleBook";
 import { planSheetSetup, SCHEMA_VERSION } from "./sheet/schema";
 
 /** Replaced at build time by scripts/build-server.mjs. */
@@ -29,15 +32,49 @@ function fetchGoogleClaims(idToken: string): unknown {
   return JSON.parse(reply.getContentText());
 }
 
-/** Single entry point for the app. Only the throwaway sign-in test for now; tools come in Phase 1. */
+function sha256(text: string): string {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8);
+  // Apps Script gives bytes from -128 to 127.
+  return bytes.map((byte) => (byte & 255).toString(16).padStart(2, "0")).join("");
+}
+
+function apiDeps(): ApiDeps {
+  const properties = PropertiesService.getScriptProperties();
+  const sheetId = properties.getProperty("SHEET_ID");
+  if (!sheetId) throw new Error("SHEET_ID is missing in Script Properties.");
+  return {
+    write: googleWriteDeps(sheetId),
+    clientId: properties.getProperty("OAUTH_CLIENT_ID"),
+    fetchClaims: fetchGoogleClaims,
+    attempts: CacheService.getScriptCache()!,
+    sha256,
+    // Two random UUIDs hold 244 random bits. Math.random would be guessable.
+    newToken: () => (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ""),
+    // Each roadmap step adds its own.
+    tools: {},
+  };
+}
+
+/** Single entry point for the app. */
 export function doPost(e?: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.TextOutput {
-  return json(
-    handleSignInTest(e?.postData?.contents ?? "", {
-      clientId: PropertiesService.getScriptProperties().getProperty("OAUTH_CLIENT_ID"),
+  const body = e?.postData?.contents ?? "";
+  try {
+    const deps = apiDeps();
+    // Throwaway, until step 0.3 is recorded. It shares the limit, so it is not a way around it.
+    const test = handleSignInTest(body, {
+      clientId: deps.clientId,
       now: Date.now(),
-      fetchClaims: fetchGoogleClaims,
-    }),
-  );
+      fetchClaims: (idToken) => {
+        if (takeAttempt(deps.attempts, deps.write) !== "OK") throw new Error("Too many attempts.");
+        return fetchGoogleClaims(idToken);
+      },
+    });
+    if (test.ok || test.error.code !== "NOT_IMPLEMENTED") return json(test);
+    return json(handleRequest(body, deps));
+  } catch (error) {
+    console.error(String(error).slice(0, 300));
+    return json({ ok: false, error: { code: "TRY_AGAIN", message: "That didn't work. Please try again.", retryable: true } });
+  }
 }
 
 /** Run once from the script editor, and again after a schema change. Only ever adds. */
